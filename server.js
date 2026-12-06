@@ -15,7 +15,7 @@ mongoose.connect(MONGO_URI)
   .catch(err => console.log("? MongoDB Connection Error: ", err));
 
 // --- MODELS ---
-const questionSchema = new mongoose.Schema({ question: String, options: [String], correct: String, category: { type: String, default: 'General' } });
+const questionSchema = new mongoose.Schema({ question: String, options: [String], correct: String, category: { type: String, default: 'General' }, language: { type: String, default: 'English' } });
 const Question = mongoose.model('Question', questionSchema);
 
 const settingsSchema = new mongoose.Schema({
@@ -50,7 +50,7 @@ app.post('/api/admin/login', (req, res) => {
   else res.status(401).json({ success: false, message: 'Invalid credentials' });
 });
 
-app.get('/api/questions', async (req, res) => { try { const q = await Question.find(); res.status(200).json(q); } catch (error) { res.status(500).json({ error: error.message }); } });
+app.get('/api/questions', async (req, res) => { try { const lang = req.query.language; const query = lang ? { language: lang } : {}; const q = await Question.find(query); res.status(200).json(q); } catch (error) { res.status(500).json({ error: error.message }); } });
 app.post('/api/questions', async (req, res) => { try { const q = new Question(req.body); await q.save(); res.status(201).json(q); } catch (error) { res.status(500).json({ error: error.message }); } });
 app.post('/api/questions/bulk', async (req, res) => { try { await Question.insertMany(req.body); res.status(201).json({ message: "Bulk added!" }); } catch (error) { res.status(500).json({ error: error.message }); } });
 app.delete('/api/questions/:id', async (req, res) => { try { await Question.findByIdAndDelete(req.params.id); res.status(200).json({ message: "Deleted" }); } catch (error) { res.status(500).json({ error: error.message }); } });
@@ -87,4 +87,5 @@ app.post('/api/contests', async (req, res) => { try { const newContest = new Con
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`?? Server running on port ${PORT}`));
+
 
