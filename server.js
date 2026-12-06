@@ -153,3 +153,32 @@ app.get('/api/contests', async (req, res) => {
     res.status(200).json(contests);
   } catch (error) { res.status(500).json({ error: error.message }); }
 });
+
+// ?? Category Model
+const categorySchema = new mongoose.Schema({
+  name: { type: String, required: true, unique: true }
+});
+const Category = mongoose.model('Category', categorySchema);
+
+// ??? ??????? ???? ?? ??????
+app.get('/api/categories', async (req, res) => {
+  try {
+    let cats = await Category.find();
+    if (cats.length === 0) {
+      // ??? ??????? ???? ??, ?? ??????? ??????? ??? ???
+      const defaultCats = [{ name: 'General' }, { name: 'Science' }, { name: 'Sports' }, { name: 'Movies' }];
+      await Category.insertMany(defaultCats);
+      cats = await Category.find();
+    }
+    res.status(200).json(cats);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// ?? ??????? ????? ?? ??????
+app.post('/api/categories', async (req, res) => {
+  try {
+    const newCat = new Category({ name: req.body.name });
+    await newCat.save();
+    res.status(201).json({ message: "Category Added!", newCat });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
