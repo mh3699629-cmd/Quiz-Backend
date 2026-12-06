@@ -15,7 +15,7 @@ mongoose.connect(MONGO_URI)
   .catch(err => console.log("? MongoDB Connection Error: ", err));
 
 // --- MODELS ---
-const questionSchema = new mongoose.Schema({ question: String, options: [String], correct: String });
+const questionSchema = new mongoose.Schema({ question: String, options: [String], correct: String, category: { type: String, default: 'General' } });
 const Question = mongoose.model('Question', questionSchema);
 
 const settingsSchema = new mongoose.Schema({
@@ -87,3 +87,4 @@ app.post('/api/contests', async (req, res) => { try { const newContest = new Con
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`?? Server running on port ${PORT}`));
+
