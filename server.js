@@ -126,3 +126,30 @@ app.get('/api/analytics/daily', async (req, res) => {
     res.status(200).json(formattedData);
   } catch (error) { res.status(500).json({ error: error.message }); }
 });
+
+// ?? Quiz/Contest Model
+const contestSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  startTime: { type: String, required: true },
+  duration: { type: Number, default: 10 }, // minutes
+  status: { type: String, default: 'Upcoming' }, // Upcoming, Live, Ended
+  createdAt: { type: Date, default: Date.now }
+});
+const Contest = mongoose.model('Contest', contestSchema);
+
+// ??? ?????? ?????? ???? ?? ??????
+app.post('/api/contests', async (req, res) => {
+  try {
+    const newContest = new Contest(req.body);
+    await newContest.save();
+    res.status(201).json({ message: "Quiz Published Successfully!", contest: newContest });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// ??? ?????? ????? ?? ??????
+app.get('/api/contests', async (req, res) => {
+  try {
+    const contests = await Contest.find().sort({ createdAt: -1 });
+    res.status(200).json(contests);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
