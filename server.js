@@ -89,3 +89,18 @@ app.post('/api/scores/:id/pay', async (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`?? Server running on port ${PORT}`));
+
+// ?? Admin Login Route
+app.post('/api/admin/login', (req, res) => {
+  const { username, password } = req.body;
+  
+  // ??????? ???????? 'admin' ?? ??????? 'admin123' ?? (??? ??? ??? ??? ???? ???)
+  const ADMIN_USER = process.env.ADMIN_USER || 'admin';
+  const ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
+
+  if (username === ADMIN_USER && password === ADMIN_PASS) {
+    res.status(200).json({ success: true, token: 'secure-admin-token-12345' });
+  } else {
+    res.status(401).json({ success: false, message: 'Invalid username or password' });
+  }
+});
