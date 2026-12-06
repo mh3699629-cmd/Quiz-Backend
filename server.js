@@ -108,3 +108,30 @@ app.post('/api/settings', async (req, res) => {
     res.status(200).json(settings);
   } catch (error) { res.status(500).json({ error: error.message }); }
 });
+
+// ?? ????? ?? ????? ??? ???? ?? ????
+const scoreSchema = new mongoose.Schema({
+  playerName: { type: String, default: 'Guest' },
+  score: Number,
+  totalQuestions: Number,
+  date: { type: Date, default: Date.now }
+});
+const Score = mongoose.model('Score', scoreSchema);
+
+// ????? ??? ???? ?? ??????
+app.post('/api/scores', async (req, res) => {
+  try {
+    const newScore = new Score(req.body);
+    await newScore.save();
+    res.status(201).json({ message: "Score Saved!" });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// ??? ????? ???? ?? ?????? (????????? ?? ???)
+app.get('/api/scores', async (req, res) => {
+  try {
+    // ???? ?????? ????? ???? ??? 10 ???
+    const topScores = await Score.find().sort({ score: -1 }).limit(10);
+    res.status(200).json(topScores);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
