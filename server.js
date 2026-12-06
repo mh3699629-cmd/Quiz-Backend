@@ -104,3 +104,25 @@ app.post('/api/admin/login', (req, res) => {
     res.status(401).json({ success: false, message: 'Invalid username or password' });
   }
 });
+
+// ?? Analytics Route (7 days data)
+app.get('/api/analytics/daily', async (req, res) => {
+  try {
+    const scores = await Score.find();
+    const dailyData = {};
+    
+    scores.forEach(s => {
+      const day = new Date(s.date).toLocaleDateString('en-US', { weekday: 'short' });
+      if (!dailyData[day]) dailyData[day] = 0;
+      dailyData[day]++;
+    });
+    
+    const daysOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const formattedData = daysOrder.map(day => ({
+      name: day,
+      players: dailyData[day] || 0
+    }));
+    
+    res.status(200).json(formattedData);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
