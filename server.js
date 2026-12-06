@@ -95,8 +95,8 @@ app.post('/api/admin/login', (req, res) => {
   const { username, password } = req.body;
   
   // ??????? ???????? 'admin' ?? ??????? 'admin123' ?? (??? ??? ??? ??? ???? ???)
-  const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-  const ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
+  const ADMIN_USER = process.env.ADMIN_USER || 'mahendra';
+  const ADMIN_PASS = process.env.ADMIN_PASS || 'MeraPass@123';
 
   if (username === ADMIN_USER && password === ADMIN_PASS) {
     res.status(200).json({ success: true, token: 'secure-admin-token-12345' });
