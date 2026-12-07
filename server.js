@@ -29,6 +29,7 @@ const Category = mongoose.model('Category', categorySchema);
 
 const contestSchema = new mongoose.Schema({ title: { type: String, required: true }, startTime: { type: String, required: true }, duration: { type: Number, default: 10 }, status: { type: String, default: 'Upcoming' }, createdAt: { type: Date, default: Date.now } });
 const Contest = mongoose.model('Contest', contestSchema);
+const nowIST = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 
 const otpSchema = new mongoose.Schema({ phone: String, otp: String, createdAt: { type: Date, default: Date.now, expires: 300 } });
 const Otp = mongoose.model('Otp', otpSchema);
@@ -131,7 +132,23 @@ app.get('/api/categories', async (req, res) => {
 app.post('/api/categories', async (req, res) => { try { const newCat = new Category({ name: req.body.name }); await newCat.save(); res.status(201).json({ message: "Added!", newCat }); } catch (error) { res.status(500).json({ error: error.message }); } });
 
 app.get('/api/contests', async (req, res) => { try { const contests = await Contest.find().sort({ createdAt: -1 }); res.status(200).json(contests); } catch (error) { res.status(500).json({ error: error.message }); } });
-app.post('/api/contests', async (req, res) => { try { const newContest = new Contest(req.body); await newContest.save(); res.status(201).json({ message: "Quiz Published!", contest: newContest }); } catch (error) { res.status(500).json({ error: error.message }); } });
+app.post('/api/contests', async (req, res) => {
+  try {
+    const body = { ...req.body };
+    if (body.status === 'Live') body.startTime = nowIST();
+    const newContest = new Contest(body);
+    await newContest.save();
+    res.status(201).json({ message: "Quiz Published!", contest: newContest });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.put('/api/contests/:id/live', async (req, res) => {
+  try {
+    const c = await Contest.findByIdAndUpdate(req.params.id, { status: 'Live', startTime: nowIST() }, { returnDocument: 'after' });
+    if (!c) return res.status(404).json({ message: 'Not found' });
+    res.status(200).json({ message: 'Quiz is Live!', contest: c });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`?? Server running on port ${PORT}`));
