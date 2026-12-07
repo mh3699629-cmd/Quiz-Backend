@@ -8,7 +8,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://quizadmin:MeraPass@12@cluster0.j0zclba.mongodb.net/quizDB?retryWrites=true&w=majority&authSource=admin";
+const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://quizadmin:psychoqq12@cluster0.j0zclba.mongodb.net/quizDB?retryWrites=true&w=majority&authSource=admin";
 
 mongoose.connect(MONGO_URI)
   .then(() => console.log("? MongoDB Connected Successfully!"))
