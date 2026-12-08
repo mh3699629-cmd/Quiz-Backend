@@ -8,7 +8,6 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// ?? ???? ???? MongoDB ??????? ?????
 const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://quizadmin:psychoqq12@cluster0.j0zclba.mongodb.net/quizDB?retryWrites=true&w=majority&authSource=admin";
 
 mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 30000, bufferCommands: false })
@@ -19,7 +18,11 @@ mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 30000, bufferCommands: f
 const questionSchema = new mongoose.Schema({ question: String, options: [String], correct: String, category: { type: String, default: 'General' }, language: { type: String, default: 'English' } });
 const Question = mongoose.model('Question', questionSchema);
 
-const settingsSchema = new mongoose.Schema({ numberOfWinners: { type: Number, default: 3 }, prizePool: { first: { type: Number, default: 250 }, second: { type: Number, default: 220 }, third: { type: Number, default: 220 } } });
+// ?? ??? ???????? Settings ????
+const settingsSchema = new mongoose.Schema({ 
+  numberOfWinners: { type: Number, default: 3 }, 
+  prizeDistribution: { type: [Number], default: [250, 220, 220] } 
+});
 const Settings = mongoose.model('Settings', settingsSchema);
 
 const scoreSchema = new mongoose.Schema({ playerName: { type: String, default: 'Guest' }, score: Number, totalQuestions: Number, isPaid: { type: Boolean, default: false }, prizeCode: { type: String, default: '' }, date: { type: Date, default: Date.now } });
@@ -41,7 +44,6 @@ app.post('/api/auth/send-otp', async (req, res) => {
   try {
     const { phone } = req.body;
     const otp = Math.floor(100000 + Math.random() * 900000).toString(); 
-    
     await Otp.deleteMany({ phone });
     await Otp.create({ phone, otp });
 
@@ -60,7 +62,6 @@ app.post('/api/auth/send-otp', async (req, res) => {
       res.status(200).json({ success: true, message: "OTP generated. Check server logs." });
     }
   } catch (error) { 
-    console.log(error);
     res.status(500).json({ success: false, error: error.message }); 
   }
 });
@@ -101,12 +102,10 @@ app.delete('/api/questions/:id', async (req, res) => { try { await Question.find
 app.get('/api/settings', async (req, res) => { try { let s = await Settings.findOne(); if (!s) s = await Settings.create({}); res.status(200).json(s); } catch (error) { res.status(500).json({ error: error.message }); } });
 app.post('/api/settings', async (req, res) => { try { let s = await Settings.findOne(); if (s) s = await Settings.findByIdAndUpdate(s._id, req.body, { returnDocument: 'after' }); else s = await Settings.create(req.body); res.status(200).json(s); } catch (error) { res.status(500).json({ error: error.message }); } });
 
-// ?? ??????? Scores Route (Today, Week, All-Time)
 app.get('/api/scores', async (req, res) => { 
   try { 
     const { timeframe } = req.query;
     let query = {};
-
     if (timeframe === 'today') {
       const startOfToday = new Date();
       startOfToday.setHours(0, 0, 0, 0);
@@ -116,7 +115,6 @@ app.get('/api/scores', async (req, res) => {
       startOfWeek.setDate(startOfWeek.getDate() - 7);
       query.date = { $gte: startOfWeek };
     }
-
     const s = await Score.find(query).sort({ score: -1 }).limit(50); 
     res.status(200).json(s); 
   } catch (error) { res.status(500).json({ error: error.message }); } 
@@ -124,6 +122,30 @@ app.get('/api/scores', async (req, res) => {
 
 app.post('/api/scores', async (req, res) => { try { const s = new Score(req.body); await s.save(); res.status(201).json({ message: "Saved!" }); } catch (error) { res.status(500).json({ error: error.message }); } });
 app.post('/api/scores/:id/pay', async (req, res) => { try { const s = await Score.findByIdAndUpdate(req.params.id, { isPaid: true, prizeCode: req.body.prizeCode }, { returnDocument: 'after' }); res.status(200).json(s); } catch (error) { res.status(500).json({ error: error.message }); } });
+
+// ?? ??? Winners Route
+app.get('/api/winners', async (req, res) => {
+  try {
+    const settings = await Settings.findOne();
+    const N = settings ? settings.numberOfWinners : 3;
+    const prizes = settings ? settings.prizeDistribution : [250, 220, 220];
+
+    const winners = await Score.aggregate([
+      { $group: { _id: "$playerName", maxScore: { $max: "$score" } } },
+      { $sort: { maxScore: -1 } },
+      { $limit: N }
+    ]);
+
+    const formattedWinners = winners.map((w, index) => ({
+      rank: index + 1,
+      playerName: w._id,
+      score: w.maxScore,
+      prize: prizes[index] || 0
+    }));
+
+    res.status(200).json(formattedWinners);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
 
 app.get('/api/users/stats/:name', async (req, res) => {
   try {
@@ -161,34 +183,3 @@ app.post('/api/contests', async (req, res) => { try { const newContest = new Con
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`?? Server running on port ${PORT}`));
-// ?? ??????? Settings Model
-const settingsSchema = new mongoose.Schema({ 
-  numberOfWinners: { type: Number, default: 3 }, 
-  prizeDistribution: { type: [Number], default: [250, 220, 220] } // ???????? ??????
-});
-const Settings = mongoose.model('Settings', settingsSchema);
-
-// ?? ??? Route: ???? ???????? ?? ????? (Top N)
-app.get('/api/winners', async (req, res) => {
-  try {
-    const settings = await Settings.findOne();
-    const N = settings ? settings.numberOfWinners : 3;
-    const prizes = settings ? settings.prizeDistribution : [250, 220, 220];
-
-    // ?? ?????? ?? ???? ??? ????? ??????? ?? ??? N ?????
-    const winners = await Score.aggregate([
-      { $group: { _id: "$playerName", maxScore: { $max: "$score" } } },
-      { $sort: { maxScore: -1 } },
-      { $limit: N }
-    ]);
-
-    const formattedWinners = winners.map((w, index) => ({
-      rank: index + 1,
-      playerName: w._id,
-      score: w.maxScore,
-      prize: prizes[index] || 0
-    }));
-
-    res.status(200).json(formattedWinners);
-  } catch (error) { res.status(500).json({ error: error.message }); }
-});
