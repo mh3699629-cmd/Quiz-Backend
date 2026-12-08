@@ -1,0 +1,70 @@
+﻿// ===== SETS + SCHEDULED CONTESTS =====
+const quizSetSchema = new mongoose.Schema({ name: { type: String, required: true }, questionIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }], createdAt: { type: Date, default: Date.now } });
+const QuizSet = mongoose.model('QuizSet', quizSetSchema);
+
+const istParts = () => { const d = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }); return { date: d.slice(0, 10), time: d.slice(11, 16) }; };
+
+const contestStatus = (c) => {
+  if (!c.quizDate || !c.startTime) return c.status;
+  const start = new Date(`${c.quizDate}T${c.startTime}:00+05:30`).getTime();
+  const end = start + (c.duration || 10) * 60000;
+  const now = Date.now();
+  return now < start ? 'Upcoming' : now < end ? 'Live' : 'Ended';
+};
+
+app.get('/api/sets', async (req, res) => {
+  try { const sets = await QuizSet.find().sort({ createdAt: -1 }); res.status(200).json(sets.map(s => ({ _id: s._id, name: s.name, count: s.questionIds.length }))); }
+  catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.post('/api/sets', async (req, res) => {
+  try {
+    const { name, questionIds } = req.body;
+    if (!name || !Array.isArray(questionIds) || questionIds.length === 0) return res.status(400).json({ message: 'Naam aur questions chahiye' });
+    const set = await QuizSet.create({ name, questionIds });
+    res.status(201).json(set);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.delete('/api/sets/:id', async (req, res) => {
+  try { await QuizSet.findByIdAndDelete(req.params.id); res.status(200).json({ message: 'Deleted' }); }
+  catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.post('/api/contests', async (req, res) => {
+  try {
+    const { setId, quizDate, startTime, duration, liveNow } = req.body;
+    const set = await QuizSet.findById(setId);
+    if (!set) return res.status(400).json({ message: 'Set nahi mila' });
+    const now = istParts();
+    const c = await Contest.create({
+      title: set.name, setId: String(set._id), setName: set.name,
+      quizDate: liveNow ? now.date : quizDate,
+      startTime: liveNow ? now.time : startTime,
+      duration: Number(duration) || 10,
+      status: liveNow ? 'Live' : 'Upcoming'
+    });
+    res.status(201).json({ message: 'Quiz Published!', contest: c });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.get('/api/contests', async (req, res) => {
+  try { const list = await Contest.find().sort({ createdAt: -1 }); res.status(200).json(list.map(c => ({ ...c.toObject(), status: contestStatus(c) }))); }
+  catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.get('/api/contests/:id/questions', async (req, res) => {
+  try {
+    const c = await Contest.findById(req.params.id);
+    if (!c) return res.status(404).json({ message: 'Quiz nahi mila' });
+    const set = await QuizSet.findById(c.setId);
+    if (!set) return res.status(404).json({ message: 'Set nahi mila' });
+    const qs = await Question.find({ _id: { $in: set.questionIds } });
+    res.status(200).json(qs);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.delete('/api/contests/:id', async (req, res) => {
+  try { await Contest.findByIdAndDelete(req.params.id); res.status(200).json({ message: 'Deleted' }); }
+  catch (error) { res.status(500).json({ error: error.message }); }
+});
