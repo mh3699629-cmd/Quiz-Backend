@@ -161,3 +161,34 @@ app.post('/api/contests', async (req, res) => { try { const newContest = new Con
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`?? Server running on port ${PORT}`));
+// ?? ??????? Settings Model
+const settingsSchema = new mongoose.Schema({ 
+  numberOfWinners: { type: Number, default: 3 }, 
+  prizeDistribution: { type: [Number], default: [250, 220, 220] } // ???????? ??????
+});
+const Settings = mongoose.model('Settings', settingsSchema);
+
+// ?? ??? Route: ???? ???????? ?? ????? (Top N)
+app.get('/api/winners', async (req, res) => {
+  try {
+    const settings = await Settings.findOne();
+    const N = settings ? settings.numberOfWinners : 3;
+    const prizes = settings ? settings.prizeDistribution : [250, 220, 220];
+
+    // ?? ?????? ?? ???? ??? ????? ??????? ?? ??? N ?????
+    const winners = await Score.aggregate([
+      { $group: { _id: "$playerName", maxScore: { $max: "$score" } } },
+      { $sort: { maxScore: -1 } },
+      { $limit: N }
+    ]);
+
+    const formattedWinners = winners.map((w, index) => ({
+      rank: index + 1,
+      playerName: w._id,
+      score: w.maxScore,
+      prize: prizes[index] || 0
+    }));
+
+    res.status(200).json(formattedWinners);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
