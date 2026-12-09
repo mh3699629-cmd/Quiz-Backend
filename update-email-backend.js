@@ -1,0 +1,8 @@
+const fs = require('fs');
+let content = fs.readFileSync('server.js', 'utf8');
+// OTP route ??? phone ?? ??? email ?? ???????? ????
+content = content.replace("const { phone } = req.body;", "const { email, phone } = req.body;\n    const identifier = email || phone;");
+content = content.replace(/phone/g, "identifier"); 
+// ?????? 'phone' ??????? ?? identifier ?? ??? ????
+fs.writeFileSync('server.js', content);
+console.log("? Backend updated for email OTP!");

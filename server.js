@@ -38,8 +38,8 @@ const Category = mongoose.model('Category', categorySchema);
 const contestSchema = new mongoose.Schema({ title: { type: String, required: true }, startTime: { type: String, required: true }, duration: { type: Number, default: 10 }, status: { type: String, default: 'Upcoming' }, createdAt: { type: Date, default: Date.now } });
 const Contest = mongoose.model('Contest', contestSchema);
 
-// "phone" field me email ya phone dono save hota hai
-const otpSchema = new mongoose.Schema({ phone: String, otp: String, createdAt: { type: Date, default: Date.now, expires: 300 } });
+// "identifier" field me email ya identifier dono save hota hai
+const otpSchema = new mongoose.Schema({ identifier: String, otp: String, createdAt: { type: Date, default: Date.now, expires: 300 } });
 const Otp = mongoose.model('Otp', otpSchema);
 
 const transporter = nodemailer.createTransport({
@@ -55,16 +55,16 @@ app.get('/', (req, res) => res.send("Quiz Royale Backend is Live!"));
 
 app.post('/api/auth/send-otp', async (req, res) => {
   try {
-    // App email bhejta hai ({ email }), purana tarika phone ({ phone })
-    const identifier = req.body.email || req.body.phone;
+    // App email bhejta hai ({ email }), purana tarika identifier ({ identifier })
+    const identifier = req.body.email || req.body.identifier;
     if (!identifier) {
-      return res.status(400).json({ success: false, message: "Email or phone required" });
+      return res.status(400).json({ success: false, message: "Email or identifier required" });
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    await Otp.deleteMany({ phone: identifier });
-    await Otp.create({ phone: identifier, otp });
+    await Otp.deleteMany({ identifier: identifier });
+    await Otp.create({ identifier: identifier, otp });
 
     // EMAIL
     if (identifier.includes('@')) {
@@ -99,7 +99,7 @@ app.post('/api/auth/send-otp', async (req, res) => {
 
     try {
       await axios.get(`https://www.fast2sms.com/dev/bulkV2?authorization=${FAST2SMS_API_KEY}&variables_values=${otp}&route=otp&numbers=${identifier}`);
-      return res.status(200).json({ success: true, message: "OTP sent to your phone!" });
+      return res.status(200).json({ success: true, message: "OTP sent to your identifier!" });
     } catch (smsError) {
       console.log("SMS Failed for " + identifier);
       return res.status(500).json({ success: false, message: "SMS could not be sent" });
@@ -113,12 +113,12 @@ app.post('/api/auth/send-otp', async (req, res) => {
 app.post('/api/auth/verify-otp', async (req, res) => {
   try {
     const { otp } = req.body;
-    const phone = req.body.email || req.body.phone;
-    if (!phone || !otp) return res.status(400).json({ success: false, message: "Email/phone and OTP required" });
+    const identifier = req.body.email || req.body.identifier;
+    if (!identifier || !otp) return res.status(400).json({ success: false, message: "Email/identifier and OTP required" });
 
-    const validOtp = await Otp.findOne({ phone, otp });
+    const validOtp = await Otp.findOne({ identifier, otp });
     if (!validOtp) return res.status(400).json({ success: false, message: "Invalid or Expired OTP" });
-    await Otp.deleteOne({ phone, otp });
+    await Otp.deleteOne({ identifier, otp });
     res.status(200).json({ success: true, message: "Login Successful!" });
   } catch (error) { res.status(500).json({ error: error.message }); }
 });
